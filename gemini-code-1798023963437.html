@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>클린컷 (CleanCut) - 주방 위생 AI 자가관리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      background-color: #f1f5f9;
+    }
+    .app-shell {
+      max-width: 420px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-20 bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm">
+          <!-- 클린컷 로고 인라인 SVG -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <path d="m9 13 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900 leading-tight">클린컷 <span class="text-xs font-medium text-emerald-600">CleanCut</span></h1>
+          <p class="text-[11px] text-slate-500">주 1회 7컷 AI 주방 위생 관리</p>
+        </div>
+      </div>
+      <span id="header-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+        4/7 완료
+      </span>
+    </header>
+
+    <!-- 메인 콘텐츠 -->
+    <main id="app-content" class="flex-1 p-4 pb-24 space-y-4 overflow-y-auto"></main>
+
+    <!-- 하단 내비게이션 -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[420px] bg-white border-t border-slate-200 px-2 py-2 flex justify-around z-30">
+      <button onclick="switchTab('guide')" id="nav-guide" class="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-semibold text-emerald-600 bg-emerald-50">
+        <span>📷</span>
+        <span>촬영 가이드</span>
+      </button>
+      <button onclick="switchTab('result')" id="nav-result" class="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium text-slate-500">
+        <span>✅</span>
+        <span>AI 점검 결과</span>
+      </button>
+      <button onclick="switchTab('badge')" id="nav-badge" class="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium text-slate-500">
+        <span>🏅</span>
+        <span>인증 배지</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    const initialZones = [
+      {
+        id: 'fridge_inside',
+        num: 1,
+        name: '냉장고 내부',
+        status: 'pass',
+        tip: '문을 활짝 열고 선반과 수납함이 전체적으로 보이게 정면 촬영하세요.',
+        passRule: '선반·바닥에 국물 자국이나 부스러기가 없고 밀폐 보관됨',
+        failRule: '흘린 소스 자국, 개봉된 채 방치된 봉지가 많음',
+        reason: '선반과 투명 수납함 바닥이 매우 깔끔합니다. (개봉 봉지는 집게나 밀폐용기 사용 권장)',
+      },
+      {
+        id: 'expiry_date',
+        num: 2,
+        name: '식재료 유통기한(소비기한)',
+        status: 'pass',
+        tip: '개봉했거나 임박한 핵심 식재료 3~5개를 모아 날짜가 보이게 한 컷으로 찍으세요.',
+        passRule: '기한이 지난 식재료가 없고 개봉일이 표기되어 있음',
+        failRule: '유통·소비기한 경과 품목이 발견되거나 라벨이 훼손됨',
+        reason: '확인된 주요 소스 및 식재료 모두 소비기한 내 보관 중입니다.',
+      },
+      {
+        id: 'sink_drain',
+        num: 3,
+        name: '싱크대 & 배수구',
+        status: 'fail',
+        tip: '거름망을 열고 배수구 안쪽까지 잘 보이게 위에서 촬영하세요.',
+        passRule: '음식물 찌꺼기가 없고 물때·곰팡이가 없음',
+        failRule: '거름망에 음식물이 차 있거나 바닥에 부스러기·물때가 낌',
+        reason: '배수구 거름망에 음식물 찌꺼기가 남아 있고 싱크대 바닥에 부스러기와 식기가 있습니다.',
+        solution: {
+          tools: '주방세제, 수세미, 고무장갑',
+          time: '약 3분',
+          steps: [
+            '거름망 안의 음식물 찌꺼기를 먼저 비우고 물기를 뺍니다.',
+            '싱크대 바닥의 포장지·부스러기·포크를 치웁니다.',
+            '수세미에 주방세제를 묻혀 싱크대 벽면과 바닥을 닦고 헹굽니다.'
+          ],
+          tip: '설거지 직후 배수구 거름망을 바로 비우는 습관을 들이면 악취와 물때가 줄어듭니다.'
+        }
+      },
+      {
+        id: 'countertop',
+        num: 4,
+        name: '조리대 (도마·작업대)',
+        status: 'pass',
+        tip: '작업대 전체가 보이게 약간 비스듬히 촬영하세요.',
+        passRule: '물기·가루·양념 흔적이 없고 칼·도마가 정리됨',
+        failRule: '식재료 부스러기나 물기가 남아 있고 물건이 널려 있음',
+        reason: '도마와 작업대 표면이 물기나 얼룩 없이 깨끗하게 정돈되어 있습니다.',
+      },
+      {
+        id: 'hood_filter',
+        num: 5,
+        name: '후드 (환풍기 필터)',
+        status: 'pass',
+        tip: '아래에서 위를 보고 기름망이 화면에 꽉 차게 근접 촬영하세요.',
+        passRule: '망 사이가 막히지 않고 기름 방울·누런 뭉침이 없음',
+        failRule: '누렇거나 까만 기름때가 뭉쳐 있고 기름 방울이 맺힘',
+        reason: '기름망 사이가 막히지 않고 전반적으로 통풍이 잘 되게 깔끔합니다.',
+      },
+      {
+        id: 'gas_stove',
+        num: 6,
+        name: '가스레인지 주변',
+        status: 'fail',
+        badge: '냄비·프라이팬을 잠시 치우고 찍어주세요',
+        tip: '조리 도구를 치운 뒤 화구와 뒤쪽 벽면이 함께 보이게 찍으세요.',
+        passRule: '탄 자국·기름 튄 흔적·양념 얼룩이 없음',
+        failRule: '조리 도구로 가려져 있거나 상판·벽면에 오염이 있음',
+        reason: '상판에 기름 튄 자국과 뒤쪽 벽면 오염이 보이며, 조리 도구가 올라와 있어 전체 확인이 어렵습니다.',
+        solution: {
+          tools: '기름때 세정제(또는 베이킹소다), 키친타월',
+          time: '약 5분',
+          steps: [
+            '냄비와 프라이팬을 잠시 내려놓고 상판을 식힙니다.',
+            '세정제를 상판과 뒤쪽 타일 벽면에 뿌려 1분간 불립니다.',
+            '키친타월로 닦아낸 뒤 마른 행주로 마무리합니다.'
+          ],
+          tip: '상판이 살짝 따뜻할 때 닦으면 기름때가 훨씬 쉽게 지워집니다.'
+        }
+      },
+      {
+        id: 'tableware',
+        num: 7,
+        name: '식기류 (수저·그릇)',
+        status: 'fail',
+        tip: '건조대나 보관함 문을 열고 수저통 바닥과 그릇 안팎이 보이게 찍으세요.',
+        passRule: '물때·음식물 얼룩·물기 고임 없이 건조·보관됨',
+        failRule: '수저통 바닥에 물기·이물질이 있거나 그릇에 얼룩이 남음',
+        reason: '수저통 바닥에 소량의 물기가 고여 있고 일부 그릇에 물때 흔적이 확인됩니다.',
+        solution: {
+          tools: '주방세제, 구연산(선택), 마른 행주',
+          time: '약 4분',
+          steps: [
+            '수저와 그릇을 잠시 꺼내고 수저통 바닥 물기를 비웁니다.',
+            '수저통 내부를 세제로 씻어내고 마른 행주로 물기를 닦습니다.',
+            '그릇의 물때는 마른 행주나 식초/구연산수로 가볍게 닦아 건조합니다.'
+          ],
+          tip: '수저는 완전히 말린 뒤 넣으면 곰팡이와 물때를 크게 줄일 수 있습니다.'
+        }
+      }
+    ];
+
+    let zones = JSON.parse(JSON.stringify(initialZones));
+    let currentTab = 'guide';
+    let expandedGuideId = null;
+    let expandedSolutionIds = new Set(['sink_drain', 'gas_stove', 'tableware']);
+
+    function getStats() {
+      const total = zones.length;
+      const passed = zones.filter(z => z.status === 'pass').length;
+      const pct = Math.round((passed / total) * 100);
+      return { total, passed, pct, allPass: passed === total };
+    }
+
+    function updateHeader() {
+      const { passed, total, allPass } = getStats();
+      const badge = document.getElementById('header-badge');
+      badge.textContent = allPass ? '7/7 인증 완료!' : `${passed}/${total} 완료`;
+      badge.className = allPass
+        ? 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200'
+        : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['guide', 'result', 'badge'].forEach(t => {
+        const el = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          el.className = 'flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-semibold text-emerald-600 bg-emerald-50';
+        } else {
+          el.className = 'flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-xs font-medium text-slate-500';
+        }
+      });
+      render();
+    }
+
+    function toggleGuide(id) {
+      expandedGuideId = expandedGuideId === id ? null : id;
+      render();
+    }
+
+    function toggleSolution(id) {
+      if (expandedSolutionIds.has(id)) expandedSolutionIds.delete(id);
+      else expandedSolutionIds.add(id);
+      render();
+    }
+
+    function markPassed(id) {
+      const target = zones.find(z => z.id === id);
+      if (target) {
+        target.status = 'pass';
+        target.reason = '재촬영 확인 결과, 개선 조치가 완료되어 합격 처리되었습니다.';
+        render();
+      }
+    }
+
+    function resetDemo() {
+      zones = JSON.parse(JSON.stringify(initialZones));
+      expandedSolutionIds = new Set(['sink_drain', 'gas_stove', 'tableware']);
+      render();
+    }
+
+    function renderGuide() {
+      return `
+        <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
+          <p class="text-xs font-bold text-emerald-700 mb-1">이번 주 필수 촬영 7곳</p>
+          <p class="text-sm text-slate-700 leading-relaxed">앱 내 카메라로 즉석에서 7곳을 찍으면 AI가 위생 상태와 쉬운 청소 방법을 바로 안내합니다.</p>
+        </div>
+        <div class="space-y-3">
+          ${zones.map(z => `
+            <div class="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+              <button onclick="toggleGuide('${z.id}')" class="w-full p-3.5 text-left flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">${z.num}</span>
+                  <div>
+                    <p class="text-sm font-bold text-slate-900">${z.name}</p>
+                    ${z.badge ? `<span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100">${z.badge}</span>` : ''}
+                  </div>
+                </div>
+                <span class="text-xs text-slate-400">${expandedGuideId === z.id ? '▲' : '▼'}</span>
+              </button>
+              ${expandedGuideId === z.id ? `
+                <div class="px-3.5 pb-3.5 pt-1 border-t border-slate-100 text-xs space-y-2 bg-slate-50">
+                  <p class="text-slate-700"><strong class="text-slate-900">📸 촬영 팁:</strong> ${z.tip}</p>
+                  <p class="text-emerald-700"><strong>합격:</strong> ${z.passRule}</p>
+                  <p class="text-rose-600"><strong>다시 청소 필요:</strong> ${z.failRule}</p>
+                </div>
+              ` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderResult() {
+      const { total, passed, pct, allPass } = getStats();
+      return `
+        <div class="border border-slate-200 rounded-2xl p-4 bg-white">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-bold text-slate-900">AI 주간 점검 진행률</span>
+            <span class="text-sm font-extrabold ${allPass ? 'text-emerald-600' : 'text-amber-600'}">${passed}/${total} (${pct}%)</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full transition-all duration-300 ${allPass ? 'bg-emerald-500' : 'bg-amber-400'}" style="width: ${pct}%"></div>
+          </div>
+          ${allPass ? `
+            <div class="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700 flex items-center justify-between">
+              <span>🎉 7곳 모두 합격! 꼼꼼 증명 스티커가 활성화되었습니다.</span>
+              <button onclick="switchTab('badge')" class="underline ml-2">보기</button>
+            </div>
+          ` : `
+            <p class="mt-2 text-xs text-slate-500">미달 항목을 청소한 뒤 재촬영 통과 처리를 눌러보세요.</p>
+          `}
+        </div>
+
+        <div class="space-y-3">
+          ${zones.map(z => {
+            const isPass = z.status === 'pass';
+            const isSolOpen = expandedSolutionIds.has(z.id);
+            return `
+              <div class="border ${isPass ? 'border-emerald-200 bg-white' : 'border-rose-200 bg-rose-50/30'} rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-slate-900">${z.num}. ${z.name}</span>
+                  </div>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isPass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                    ${isPass ? '합격' : '다시 청소 필요'}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">${z.reason}</p>
+
+                ${!isPass && z.solution ? `
+                  <div class="border border-amber-200 bg-amber-50/70 rounded-xl overflow-hidden">
+                    <button onclick="toggleSolution('${z.id}')" class="w-full px-3 py-2 text-left flex items-center justify-between text-xs font-bold text-amber-800">
+                      <span>🧹 쉽게 청소하는 해결책 (${z.solution.time})</span>
+                      <span>${isSolOpen ? '▲' : '▼'}</span>
+                    </button>
+                    ${isSolOpen ? `
+                      <div class="px-3 pb-3 pt-1 border-t border-amber-200/60 text-xs text-slate-700 space-y-1.5">
+                        <p><strong>준비물:</strong> ${z.solution.tools}</p>
+                        <ol class="list-decimal list-inside space-y-1">
+                          ${z.solution.steps.map(s => `<li>${s}</li>`).join('')}
+                        </ol>
+                        <p class="text-amber-800 bg-white/70 rounded-lg px-2 py-1.5"><strong>꿀팁:</strong> ${z.solution.tip}</p>
+                      </div>
+                    ` : ''}
+                  </div>
+                  <button onclick="markPassed('${z.id}')" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                    재촬영 통과 처리
+                  </button>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <button onclick="resetDemo()" class="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-500 hover:bg-slate-50">
+          테스트 상태 초기화 (4/7로 되돌리기)
+        </button>
+      `;
+    }
+
+    function renderBadge() {
+      const { allPass, passed, total } = getStats();
+      return `
+        <div class="border ${allPass ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-teal-50' : 'border-slate-200 bg-slate-50 opacity-75'} rounded-3xl p-6 text-center space-y-3">
+          <div class="w-20 h-20 mx-auto rounded-2xl ${allPass ? 'bg-emerald-500 shadow-lg shadow-emerald-200' : 'bg-slate-300'} flex items-center justify-center">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+              <path d="m9 13 2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <span class="inline-block text-[11px] font-bold px-3 py-1 rounded-full ${allPass ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'} mb-2">
+              ${allPass ? '인증 활성화 완료' : `잠김 (${passed}/${total} 합격)`}
+            </span>
+            <h2 class="text-lg font-extrabold text-slate-900">꼼꼼 증명 스티커</h2>
+            <p class="text-xs text-slate-500 mt-1">클린컷(CleanCut) 발급 · 필수 7구역 주간 관리 완료</p>
+          </div>
+          ${!allPass ? `
+            <button onclick="switchTab('result')" class="mt-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+              미달 항목 해결하러 가기
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="border border-slate-200 rounded-2xl p-4 bg-white space-y-2.5">
+          <p class="text-xs font-bold text-slate-500">소비자·보호자 외부 공개 미리보기</p>
+          <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50">
+            <div>
+              <p class="text-sm font-bold text-slate-900">행복한 주방 (예시 매장/시설)</p>
+              <p class="text-[11px] text-slate-500">최근 점검: 2026년 12월 4주차</p>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${allPass ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}">
+              ${allPass ? '✔ 클린컷 인증' : '인증 대기중'}
+            </span>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      updateHeader();
+      const content = document.getElementById('app-content');
+      if (currentTab === 'guide') content.innerHTML = renderGuide();
+      else if (currentTab === 'result') content.innerHTML = renderResult();
+      else content.innerHTML = renderBadge();
+    }
+
+    render();
+  </script>
+</body>
+</html>
